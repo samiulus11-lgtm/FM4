@@ -1,0 +1,28 @@
+name: Build APK
+on:
+  push:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and sign
+        run: |
+          unzip -o 1-app-files.zip -d w
+          cd w
+          mkdir -p assets
+          cp index.html assets/index.html
+          cp base.apk tmp.apk
+          zip -d tmp.apk 'META-INF/*'
+          zip tmp.apk assets/index.html
+          BT=$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -1)
+          $BT/zipalign -f -p 4 tmp.apk bangla-fm.apk
+          $BT/apksigner sign --ks app.keystore --ks-pass pass:banglafm123 bangla-fm.apk
+          $BT/apksigner verify bangla-fm.apk
+      - name: Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "build-${{ github.run_number }}" w/bangla-fm.apk --title "Bangla FM ${{ github.run_number }}" --notes "APK"
